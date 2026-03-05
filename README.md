@@ -155,23 +155,4 @@ Le LLM reçoit un prompt qui force une réponse dans un format parsable avec des
 | Groq API | Analyse IA (LLaMA 3.3 70B) |
 | OpenRouter | Alternative LLM (Phase 2 variante) |
 
-## Questions fréquentes (soutenance)
 
-**Pourquoi avoir choisi ce modèle sur Groq ?**
-LLaMA 3.3 70B est le modèle gratuit le plus puissant disponible sur Groq. Il offre un excellent rapport qualité/coût pour de l'analyse de texte structurée.
-
-**Comment fonctionne le filtre temporel ?**
-Il compare la date ISO de chaque article avec l'heure actuelle moins 24 heures via la librairie Luxon intégrée dans N8N.
-
-**Que se passe-t-il si un flux RSS est indisponible ?**
-Les autres flux continuent de fonctionner normalement. N8N exécute les nœuds RSS en parallèle et le Merge Append récupère ce qui est disponible.
-
-**Comment est géré le rate-limiting Discord ?**
-Via un nœud Wait de 2 secondes entre chaque envoi et un regroupement des articles par lots de 10 embeds maximum.
-
-**Quelle différence entre les deux workflows en termes de fiabilité des sources ?**
-La Phase 1 s'appuie sur des sources directes (flux RSS = contenu vérifié des blogs). La Phase 2 utilise Tavily pour la recherche web (sources vérifiables) puis Groq pour l'analyse, ce qui peut introduire des biais dans la sélection et le résumé.
-
-## Auteur
-
-Projet réalisé dans le cadre d'une formation Data Analyst / Data Engineer.
