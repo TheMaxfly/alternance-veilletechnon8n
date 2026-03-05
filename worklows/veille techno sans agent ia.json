@@ -1,0 +1,516 @@
+{
+  "name": "veille techno sans agent ia",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -16,
+        16
+      ],
+      "id": "44f33581-50e8-41f0-85fa-ce81b1a14dac",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://www.lebigdata.fr/feed",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        240
+      ],
+      "id": "380f5c79-34e6-44b8-b5b3-3371cfa04265",
+      "name": "RSS LeBigdata"
+    },
+    {
+      "parameters": {
+        "url": "https://blog.octo.com/feed/",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        80
+      ],
+      "id": "da935ff4-694d-4f8f-9c06-bc976624bb35",
+      "name": "RSS blogocto"
+    },
+    {
+      "parameters": {
+        "url": "https://www.stat4decision.com/fr/feed/",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        -80
+      ],
+      "id": "313a773b-d047-43cd-a103-04258db709c5",
+      "name": "RSS stat4decision"
+    },
+    {
+      "parameters": {
+        "url": "https://www.lemondeinformatique.fr/flux-rss/thematique/intelligence-artificielle/rss.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        -240
+      ],
+      "id": "76feb811-3cef-4368-af0e-5ab22b7031a1",
+      "name": "RSS lemondeinfo"
+    },
+    {
+      "parameters": {
+        "url": "https://www.silicon.fr/feed",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        -384
+      ],
+      "id": "694ae12d-d42e-487d-b9e0-b9fb2f1651e9",
+      "name": "RSS siliconfr"
+    },
+    {
+      "parameters": {
+        "numberInputs": 9
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        704,
+        -48
+      ],
+      "id": "fb301b9f-c42c-4ef9-bfc2-0750639263cb",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "dc633246-fdf9-4eab-ae24-18f3b78988d6",
+              "leftValue": "={{ $json.isoDate }}",
+              "rightValue": "={{ $now.minus({hours: 24}).toISO() }}",
+              "operator": {
+                "type": "dateTime",
+                "operation": "after"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        16
+      ],
+      "id": "d9950ae1-c82a-486a-9778-32af42e6cdc4",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const d = item.json;\n  \n  // SOURCE : essayer plusieurs champs possibles\nlet source = '';\ntry {\n  const rawLink = String(d.link || '');\n  const match = rawLink.match(/https?:\\/\\/([^\\/]+)/);\n  if (match) {\n    source = match[1].replace('www.', '');\n  }\n} catch(e) {}\nif (!source) source = 'Source inconnue';\n  \n  // DATE : plusieurs formats possibles\n  const rawDate = d.isoDate || d.pubDate || d['dc:date'] || '';\n  let dateStr = 'Date inconnue';\n  try {\n    if (rawDate) {\n      const pubDate = new Date(rawDate);\n      if (!isNaN(pubDate.getTime())) {\n        dateStr = pubDate.toLocaleDateString('fr-FR', {\n          day: '2-digit',\n          month: '2-digit',\n          year: 'numeric',\n          hour: '2-digit',\n          minute: '2-digit'\n        });\n      }\n    }\n  } catch(e) {}\n  \n  // AUTEUR : plusieurs champs possibles\n  const author = d.creator || d['dc:creator'] || 'Auteur inconnu';\n  \n  // RESUME : plusieurs champs possibles\n  const rawSnippet = d.contentSnippet || d['content:encodedSnippet'] || d.content || '';\n  const snippet = rawSnippet\n    .replace(/<[^>]*>/g, '')\n    .replace(/\\n/g, ' ')\n    .substring(0, 200)\n    .trim();\n  const description = snippet ? snippet + '...' : 'Pas de resume';\n  \n  // TITRE\n  const title = d.title || 'Sans titre';\n  \n  // URL\n  const url = d.link || d['rdf:about'] || '';\n\n  return {\n    json: {\n      title: title,\n      url: url,\n      source: source,\n      date: dateStr,\n      author: author,\n      description: description\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        0
+      ],
+      "id": "e973f28b-ae6d-4f60-b8c3-d147c650acc8",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "url": "https://korben.info/feed",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        432
+      ],
+      "id": "192a8712-8ec6-4991-b94c-f0ab4336dca0",
+      "name": "RSS Korben"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_YOUR_DISCORD_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1808,
+        16
+      ],
+      "id": "b343ed0f-1eed-4806-be56-9dc2b7f5bb3e",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Debug : voir les champs disponibles\nconst firstItem = items[0].json;\nconst keys = Object.keys(firstItem);\n\nconst allItems = items.map(item => item.json);\nconst batches = [];\n\nfor (let i = 0; i < allItems.length; i += 10) {\n  const batch = allItems.slice(i, i + 10);\n  \n  const embeds = batch.map(article => ({\n    title: (article.title || 'Sans titre').substring(0, 256),\n    url: article.url || article.link || '',\n    color: 3447003,\n    fields: [\n      { name: \"Source\", value: String(article.source || article.link || 'N/A').substring(0, 1024), inline: true },\n      { name: \"Date\", value: String(article.date || article.pubDate || article.isoDate || 'N/A').substring(0, 1024), inline: true },\n      { name: \"Auteur\", value: String(article.author || article.creator || 'N/A').substring(0, 1024), inline: true }\n    ],\n    description: (article.description || article.contentSnippet || '').substring(0, 4096),\n    footer: { text: \"Veille Tech Automatisee\" }\n  }));\n\n  batches.push({ json: { \n    content: \"Veille Tech du jour - \" + batch.length + \" articles\",\n    embeds: embeds \n  }});\n}\n\nreturn batches;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        0
+      ],
+      "id": "cea21d3b-9484-4d73-a896-f5ed98c36725",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "0d33227f-1347-4cf1-95b7-075c137713ad",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        16
+      ],
+      "id": "ed47ded2-0b78-4157-ac94-bb6a279d2fac",
+      "name": "Wait",
+      "webhookId": "12c511d9-299e-4045-a72b-3d9c13633eb5"
+    },
+    {
+      "parameters": {
+        "url": "https://medium.com/feed/tag/data-engineering",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        -528
+      ],
+      "id": "f4cb5e2f-69c6-4737-810c-61126a0683d5",
+      "name": "RSS mediumdataeng"
+    },
+    {
+      "parameters": {
+        "url": "https://practicaldataengineering.substack.com/feed",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        -656
+      ],
+      "id": "bc87d45b-eecf-4a3d-b4c8-99e057757fe8",
+      "name": "RSS practicaldataeng"
+    },
+    {
+      "parameters": {
+        "url": "https://towardsdatascience.com/feed",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        -800
+      ],
+      "id": "9cf7f411-aabf-401c-bc7e-b1ee6700cec2",
+      "name": "RSS towarddatasci"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "RSS LeBigdata",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS stat4decision",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS lemondeinfo",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS blogocto",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS siliconfr",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Korben",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS mediumdataeng",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS practicaldataeng",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS towarddatasci",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS LeBigdata": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "RSS stat4decision": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "RSS lemondeinfo": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "RSS siliconfr": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS blogocto": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Korben": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 5
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS mediumdataeng": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 6
+          }
+        ]
+      ]
+    },
+    "RSS practicaldataeng": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 7
+          }
+        ]
+      ]
+    },
+    "RSS towarddatasci": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 8
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "cf4f931b-b919-4ac3-8871-e1864f7256ac",
+  "meta": {
+    "instanceId": "ea6f1c5412da0df560d4d840b7c1779fc350f1674abe472c283d2aaa90e18dcf"
+  },
+  "id": "0v_8BgVi-8WmT6TP1q5wY",
+  "tags": [
+    {
+      "updatedAt": "2026-03-04T15:12:19.357Z",
+      "createdAt": "2026-03-04T15:12:19.357Z",
+      "id": "4ynUZiiSAozMsZJY",
+      "name": "veilletechnov1"
+    }
+  ]
+}

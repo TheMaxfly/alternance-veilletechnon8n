@@ -1,0 +1,187 @@
+{
+  "name": "Veille Techno LLM",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c6f4ffad-e1ef-4735-a509-b373f8843627",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"api_key\": \"REPLACE_WITH_YOUR_TAVILY_API_KEY\",\n  \"query\": \"latest news AI data engineering MLOps cloud last 24 hours\",\n  \"search_depth\": \"advanced\",\n  \"max_results\": 10,\n  \"include_answer\": false,\n  \"include_raw_content\": false\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        208,
+        0
+      ],
+      "id": "0b8836d3-4e59-4973-8c11-8a9a5fdab302",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $json.results || [];\n\nconst articles = results.map((r, i) => {\n  return \"Article \" + (i + 1) + \":\\nTitre: \" + (r.title || 'Sans titre') + \"\\nURL: \" + (r.url || '') + \"\\nContenu: \" + (r.content || '').slice(0, 150);\n}).join('\\n\\n');\n\nreturn [{\n  json: {\n    articles: articles,\n    count: results.length\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "dbc8bb13-10dc-40c3-b03e-dbc528123570",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer REPLACE_WITH_YOUR_GROQ_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ \"model\": \"llama-3.3-70b-versatile\", \"max_tokens\": 3000, \"temperature\": 0.2, \"messages\": [{ \"role\": \"user\", \"content\": \"Tu es un analyste de veille technologique. Voici \" + $json.count + \" articles recents trouves sur le web.\\n\\n\" + $json.articles + \"\\n\\nSelectionne les 5 plus importants pour un professionnel Data/IA. Pour chacun retourne EXACTEMENT ce format:\\n\\n---ARTICLE---\\nTITRE: [titre]\\nIMPORTANCE: [CRITIQUE|HAUTE|MOYENNE]\\nCATEGORIE: [IA|DATA_ENGINEERING|MLOPS|CLOUD|CYBER|AUTRE]\\nRESUME: [resume en 1 phrase]\\nSOURCE: [nom du site source]\\nURL: [url]\\n---FIN---\\n\\nClasse par importance decroissante. Aucun texte avant ou apres les blocs.\" }] }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        624,
+        0
+      ],
+      "id": "a51c93aa-de18-48e6-988c-a47f917bcdb1",
+      "name": "HTTP Requestt vers Groq"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json?.choices?.[0]?.message?.content || \"\";\n\nif (!raw || !raw.includes('---ARTICLE---')) {\n  return [{\n    json: {\n      content: \"Veille IA - Aucun article detecte\",\n      embeds: [{ title: \"Erreur\", description: raw.slice(0, 1500) }]\n    }\n  }];\n}\n\nconst blocks = raw.split('---ARTICLE---')\n  .filter(b => b.includes('---FIN---'))\n  .map(block => {\n    const get = (name) => {\n      const regex = new RegExp(name + ':\\\\s*(.+)');\n      const match = block.match(regex);\n      return match ? match[1].trim() : '';\n    };\n    return {\n      title: get('TITRE'),\n      importance: get('IMPORTANCE'),\n      category: get('CATEGORIE'),\n      summary: get('RESUME'),\n      source: get('SOURCE'),\n      url: get('URL')\n    };\n  });\n\nconst colorMap = {\n  'CRITIQUE': 15158332,\n  'HAUTE': 16776960,\n  'MOYENNE': 3447003\n};\n\nconst embeds = blocks.slice(0, 10).map(a => ({\n  title: (a.title || 'Sans titre').slice(0, 256),\n  url: a.url || undefined,\n  color: colorMap[a.importance] || 3447003,\n  description:\n    \"**Categorie:** \" + (a.category || 'N/A') + \"\\n\" +\n    \"**Importance:** \" + (a.importance || 'N/A') + \"\\n\\n\" +\n    (a.summary || 'Pas de resume').slice(0, 900),\n  footer: { text: a.source || 'Source inconnue' }\n}));\n\nreturn [{ json: {\n  content: \"Veille IA du jour (Tavily + Groq) - \" + blocks.length + \" articles strategiques\",\n  embeds: embeds\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        0
+      ],
+      "id": "3cb877c3-e6a6-45b8-bc2c-609510d11190",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_YOUR_DISCORD_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "433dd500-1df5-4a9c-9d6a-aa62379c85f4",
+      "name": "HTTP Request Discord"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Requestt vers Groq",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Requestt vers Groq": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "68fd6a92-087d-4035-8697-3f94a46bff2a",
+  "meta": {
+    "instanceId": "ea6f1c5412da0df560d4d840b7c1779fc350f1674abe472c283d2aaa90e18dcf"
+  },
+  "id": "K07Y923O76VUaGIbWZ9TS",
+  "tags": []
+}

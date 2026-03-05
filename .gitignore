@@ -1,0 +1,13 @@
+# N8N data (persisté via Docker volume, pas dans le repo)
+n8n_data/
+
+# Environment variables
+.env
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
